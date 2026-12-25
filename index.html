@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>倾斜感应棋钟</title>
+<meta name="claude:search" content="A two-player chess clock for a phone lying in landscape. Tilting the phone left or right switches whose time runs, using the motion sensor; tapping a half or arrow keys also works. Has presets, custom time and increment, pause, undo and a sensor test mode. Green and ivory halves with very large digits. Also called a game timer or blitz clock.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe3cb,#16261f);--ink:light-dark(#1b2a24,#f3ead8);--soft:light-dark(#4c5b52,#b9c4b6);--field:light-dark(#fffaf0,#21382f);--line:light-dark(#b9ab8c,#4c6a5d);--go:light-dark(#2f5d50,#efe3cb);--goink:light-dark(#fffaf0,#16261f);--red:#d4412a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;min-height:46px;padding:8px 16px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#setup{max-width:760px;margin:auto;padding:26px 20px 40px;display:grid;gap:22px}
+#setup h1{margin:0;font-size:34px;line-height:1.1}
+#setup h2{margin:0 0 8px;font-size:17px}
+#setup p{margin:0;color:var(--soft);max-width:44em}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+input[type=number]{font:600 20px "Saira Semi Condensed",sans-serif;width:104px;height:46px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
+input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+#presets button[aria-pressed=true]{background:var(--go);color:var(--goink);border-color:var(--go)}
+.go{background:var(--go);color:var(--goink);border-color:var(--go);font-weight:600}
+#msg{font-weight:600;color:var(--ink)}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--red)}
+</style>
+<main id="setup">
+  <div><h1>倾斜感应棋钟</h1><p>手机横放，拍哪边，哪边就低下去，对手开始计时。</p></div>
+  <section><h2>动作感应</h2>
+    <div class="row"><button id="sense" class="go">开启动作感应</button><button id="test">试感应</button></div>
+    <p id="msg" role="status" style="margin-top:10px">还没开启。不开启也能点屏幕换边。</p></section>
+  <section><h2>用时</h2>
+    <div class="row" id="presets"></div>
+    <div class="row" style="margin-top:12px"><label for="min">每方分钟<input id="min" type="number" inputmode="decimal" min="0.1" max="180" step="any"></label><label for="inc">每步加秒<input id="inc" type="number" inputmode="numeric" min="0" max="60"></label></div></section>
+  <section><h2>切换角度：<span id="thrOut"></span></h2>
+    <input id="thr" type="range" min="1.5" max="8" step="0.5" aria-label="切换角度">
+    <p>歪过这个角度才换边。误触发就调大，不灵敏就调小。</p>
+    <label class="check"><input id="swap" type="checkbox">左右反了，对调一下</label></section>
+  <div class="row"><button id="play" class="go" style="font-size:19px;padding-inline:34px">去下棋</button></div>
+</main>
+<style>
+#stage{position:fixed;left:0;top:0;background:#1f4338;color:#f3ead8;display:grid;grid-template-rows:1fr auto;user-select:none;-webkit-user-select:none;transform-origin:0 0;overflow:hidden}
+#halves{display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.half{border:0;border-radius:0;background:#1f4338;color:#a9c0b4;display:grid;place-content:center;justify-items:center;padding:0;min-height:0;transition:background .12s}
+.half+.half{border-left:2px solid #16332a}
+.half b{font:600 calc(var(--w)*.17)/1 "Saira Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.half b.long{font-size:calc(var(--w)*.125)}
+.half small{font-size:15px;margin-top:8px}
+.half.on{background:#efe3cb;color:#16261f}
+.half.low.on b{color:#c23319}.half.dead,.half.dead.on{background:#d4412a;color:#fff}.half.dead b{color:#fff!important}
+#bar{display:flex;gap:8px;align-items:center;justify-content:center;padding:6px 14px 8px;background:#16332a}
+#bar button{min-height:44px;background:#28503f;border-color:#3f6b59;color:#f3ead8;padding:4px 14px;white-space:nowrap}
+#gauge{flex:0 1 220px;height:44px;position:relative}
+#gauge i{position:absolute;left:0;right:0;top:12px;height:4px;background:#3f6b59}
+#gauge u{position:absolute;top:6px;width:2px;height:16px;background:#efe3cb}
+#dot{position:absolute;top:7px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#ff7a5c;left:50%}
+#deg{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:13px;line-height:1}
+</style>
+<div id="stage" hidden>
+  <div id="halves"><button class="half" id="h0"><b></b><small></small></button><button class="half" id="h1"><b></b><small></small></button></div>
+  <div id="bar"><button id="back">设置</button><button id="undo">撤销换边</button><div id="gauge"><i></i><u id="t0"></u><u id="t1"></u><span id="dot"></span><span id="deg"></span></div><button id="zero">放平校准</button><button id="pause">开始</button></div>
+</div>
+<script>{
+const $=i=>document.getElementById(i), KEY='tiltclock1';
+const P=[[3,2],[5,0],[10,5],[15,10],[30,0]];
+const D={min:5,inc:0,thr:3,swap:false,zero:0};
+let C={...D}; try{C={...D,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+// mode: test | ready | run | pause | over. on = side whose time runs (0 left, 1 right)
+let G={mode:'ready',ms:[0,0],on:1,moves:[0,0],view:'setup',count:0};
+let last=0, hist=null, sensor=false, raw=0, smooth=null, side=null, cand=null, candAt=0, tPrev=0, rotated=false, lock=null, ac=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(C))}catch{}};
+const now=()=>Date.now();
+
+/* ---- clock ---- */
+function reset(){G.ms=[C.min*6e4,C.min*6e4];G.moves=[0,0];G.mode='ready';G.count=0;hist=null;draw()}
+function tick(){ if(G.mode!=='run')return; const t=now(); G.ms[G.on]-=t-last; last=t;
+  if(G.ms[G.on]<=0){G.ms[G.on]=0;G.mode='over';beep(3)} }
+function begin(on){G.on=on;G.mode='run';last=now();awake()}
+// s = side that was pressed (went low); the other side's time runs
+function press(s){
+  if(G.mode==='test'){G.count++;G.on=1-s;draw();return}
+  if(G.mode==='ready'){hist=null;begin(1-s);draw();return}
+  tick(); if(G.mode!=='run'||G.on!==s){draw();return}
+  hist={ms:[...G.ms],moves:[...G.moves],on:G.on,at:now()};
+  G.ms[s]+=C.inc*1000;G.moves[s]++;G.on=1-s;draw();
+}
+function undo(){ if(!hist||G.mode==='ready'||G.mode==='test')return; tick();
+  // the time since the wrong switch belongs to the side that was still thinking
+  const spent=Math.max(0,hist.ms[1-hist.on]-G.ms[1-hist.on]);
+  G.ms=[...hist.ms];G.ms[hist.on]-=spent;G.moves=hist.moves;G.on=hist.on;hist=null;
+  G.mode='pause';draw();
+}
+function toggle(){
+  if(G.mode==='test')return;
+  if(G.mode==='run'){tick();if(G.mode==='run')G.mode='pause';if(lock){lock.release?.().catch(()=>{});lock=null}}
+  else if(G.mode==='over')reset();
+  else begin(sensor&&(side===0||side===1)&&G.mode==='ready'?1-side:G.on);
+  draw();
+}
+
+/* ---- tilt ---- */
+// screen turned so that the phone's top end is on the player's left (+1) or right (-1)
+function topLeft(){ if(rotated)return 1; const a=screen.orientation?.angle??window.orientation??90; return (a===270||a===-90)?-1:1 }
+function motion(e){
+  const a=e.accelerationIncludingGravity; if(!a||a.x==null)return;
+  sensor=true;
+  const g=Math.hypot(a.x,a.y,a.z), t=now(), dt=Math.min(100,t-tPrev||16); tPrev=t;
+  if(g<7||g>12.6)return;                       // a knock, not a tilt
+  const up=a.z>=0?1:-1;                        // iOS and Android use opposite signs
+  // degrees; + means the left end is low
+  let d=Math.asin(Math.max(-1,Math.min(1,up*a.y/g)))*57.2958*-topLeft(); if(C.swap)d=-d;
+  raw=d; smooth=smooth===null?d:smooth+(d-smooth)*(1-Math.exp(-dt/45));
+  const v=smooth-C.zero, s=v>C.thr?0:v<-C.thr?1:null;
+  if(side===null){side=s===null?'flat':s;return}
+  if(s===null||s===side){cand=null;return}               // first resting position is not a press
+  if(cand!==s){cand=s;candAt=t;return}
+  if(t-candAt>=50){side=s;cand=null;if(G.view==='stage')press(s)}
+}
+async function sense(){
+  const say=m=>$('msg').textContent=m;
+  try{
+    if(typeof DeviceMotionEvent==='undefined')throw 0;
+    if(perms){let st=null;try{st=await perms.state?.('motion')}catch{}
+      if(st==='unavailable'){say(NO);return}
+      if(st!=='granted'){say('请在弹出的提示里点允许，页面会重新载入，再点一次开启。');await perms.request(['motion'])}}
+    if(DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted'){say('动作权限被拒绝了。完全关掉 Safari 再打开本页，重新点开启。');return}}
+    removeEventListener('devicemotion',motion);addEventListener('devicemotion',motion);
+    say('正在等传感器…');setTimeout(()=>say(sensor?'动作感应已开启。先点“试感应”，左右歪一歪。':NO),1200);
+  }catch(e){say(e?.name==='NotAllowedError'?'请再点一次开启。如果还是不行，用 iPhone 的 Safari 打开本页。':NO)}
+}
+const NO='这里读不到动作传感器。请用 iPhone 的 Safari 打开本页，Claude 应用内不行。';
+let perms=null; (async()=>{try{perms=await window.claude?.use?.('permissions')||null}catch{}})();
+
+/* ---- extras ---- */
+async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+function audio(){try{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}}
+function beep(n){if(!ac)return;for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.3);o.stop(ac.currentTime+i*.3+.18)}}
+
+/* ---- view ---- */
+const fmt=ms=>{if(ms<20000){const t=Math.ceil(ms/100);return Math.floor(t/10)+'.'+t%10}
+  const s=Math.ceil(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+function draw(){
+  const test=G.mode==='test';
+  for(const i of[0,1]){const h=$('h'+i),b=h.firstElementChild,txt=test?(i===0?'左':'右'):fmt(G.ms[i]);
+    if(b.textContent!==txt)b.textContent=txt; b.className=txt.length>5?'long':'';
+    const on=G.on===i&&(G.mode==='run'||G.mode==='pause'||G.mode==='over'||test&&G.count>0);
+    h.className='half'+(on?' on':'')+(!test&&G.ms[i]<20000?' low':'')+(G.mode==='over'&&G.on===i?' dead':'');
+    const n=test?(on?`轮到这边 · 已换边 ${G.count} 次`:G.count?'刚拍过':'歪一下试试'):G.mode==='over'&&G.on===i?'超时':G.mode==='pause'&&on?(sensor&&side===i?'先把钟拨回另一边':'暂停中'):G.mode==='ready'?'拍一下，对手开始':`${G.moves[i]} 步`;
+    const e=h.lastElementChild;if(e.textContent!==n)e.textContent=n}
+  $('pause').textContent={run:'暂停',pause:'继续',over:'再来一局',ready:'开始',test:'计数清零'}[G.mode];
+  $('undo').hidden=test;$('undo').disabled=!hist;$('undo').style.opacity=hist?1:.45;
+}
+function gauge(){const v=smooth===null?0:smooth-C.zero,p=x=>50+Math.max(-1,Math.min(1,-x/12))*50+'%';
+  $('dot').style.left=p(v);$('t0').style.left=p(C.thr);$('t1').style.left=p(-C.thr);
+  $('deg').textContent=!sensor?'感应未开启':(Math.abs(v)<.05?'0.0°':(v>0?'左低 ':'右低 ')+Math.abs(v).toFixed(1)+'°')}
+function size(){const W=innerWidth,H=innerHeight,s=$('stage').style;rotated=H>W;
+  const w=rotated?H:W,h=rotated?W:H;s.width=w+'px';s.height=h+'px';s.setProperty('--w',w+'px');s.transform=rotated?`translateX(${W}px) rotate(90deg)`:'none'}
+let was=rotated;
+function show(v){G.view=v;$('setup').hidden=v!=='setup';$('stage').hidden=v!=='stage';if(v==='stage'){size();side=null;smooth=null;draw();gauge()}}
+function form(){$('min').value=C.min;$('inc').value=C.inc;$('thr').value=C.thr;$('thrOut').textContent=C.thr+'°';$('swap').checked=C.swap;
+  $('presets').innerHTML=P.map(([m,i],k)=>`<button data-k="${k}" aria-pressed="${m===C.min&&i===C.inc}">${m} 分${i?' + '+i+' 秒':''}</button>`).join('')}
+
+$('presets').onclick=e=>{const k=e.target.dataset?.k;if(k==null)return;[C.min,C.inc]=P[k];save();form();reset()};
+const num=(id,lo,hi)=>$(id).onchange=e=>{const v=parseFloat(e.target.value);C[id]=Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):D[id];save();form();reset()};
+num('min',.1,180);num('inc',0,60);
+$('thr').oninput=e=>{C.thr=+e.target.value;$('thrOut').textContent=C.thr+'°';save()};
+$('swap').onchange=e=>{C.swap=e.target.checked;C.zero=-C.zero;side=null;smooth=null;save()};
+$('sense').onclick=sense;
+$('test').onclick=()=>{reset();G.mode='test';show('stage')};
+$('play').onclick=()=>{audio();if(G.mode==='test'||G.mode==='over')reset();show('stage')};
+$('back').onclick=()=>{if(G.mode==='run')toggle();show('setup')};
+$('undo').onclick=undo;
+$('zero').onclick=()=>{if(smooth!==null){C.zero=Math.round(smooth*10)/10;side=null;save();gauge()}};
+$('pause').onclick=()=>{audio();if(G.mode==='test'){G.count=0;draw()}else toggle()};
+for(const i of[0,1])$('h'+i).onclick=()=>{if(!sensor&&G.mode!=='pause'&&G.mode!=='over')press(i)};
+addEventListener('keydown',e=>{if(G.view!=='stage')return;const k=e.key;if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();if(G.mode!=='pause'&&G.mode!=='over')press(k==='ArrowLeft'?0:1)}});
+addEventListener('resize',()=>{const r=rotated;size();if(r!==rotated){side=null;smooth=null}});
+screen.orientation?.addEventListener?.('change',()=>{side=null;smooth=null});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G.mode==='run')awake()});
+setInterval(()=>{if(G.view!=='stage')return;tick();draw();gauge()},50);
+
+function start(d){form();if(d&&d.G){G=d.G;if(G.mode==='run')G.mode='pause'}else reset();show(G.view)}
+window.claude?.hot?.snapshot?.(()=>{tick();return{G}});
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>
