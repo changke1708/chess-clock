@@ -56,7 +56,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red)}
 .half+.half{border-left:2px solid #16332a}
 .half b{font:600 calc(var(--w)*.17)/1 "Saira Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .half b.long{font-size:calc(var(--w)*.125)}
-.half small{font-size:15px;margin-top:8px}
+.half small{font-size:15px;margin-top:8px;padding-inline:8px;text-align:center}
 .half.on{background:#efe3cb;color:#16261f}
 .half.low.on b{color:#c23319}.half.dead,.half.dead.on{background:#d4412a;color:#fff}.half.dead b{color:#fff!important}
 #bar{display:flex;gap:8px;align-items:center;justify-content:center;padding:6px 14px 8px;background:#16332a}
@@ -66,11 +66,13 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red)}
 #gauge u{position:absolute;top:6px;width:2px;height:16px;background:#efe3cb}
 #dot{position:absolute;top:7px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#ff7a5c;left:50%}
 #wake{font-size:13px;line-height:1.25;width:5.4em;color:#a9c0b4}#wake.bad{color:#ffb39e}
+#bar #again.sure{background:#d4412a;border-color:#d4412a;color:#fff}
+@media (max-width:760px),(max-height:760px) and (orientation:portrait){#bar{gap:6px;padding-inline:8px}#bar button{padding-inline:10px;font-size:15px}#gauge{flex-basis:120px}}
 #deg{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:13px;line-height:1}
 </style>
 <div id="stage" hidden>
   <div id="halves"><button class="half" id="h0"><b></b><small></small></button><button class="half" id="h1"><b></b><small></small></button></div>
-  <div id="bar"><button id="back" data-i="back">设置</button><button id="undo" data-i="undo">撤销换边</button><div id="gauge"><i></i><u id="t0"></u><u id="t1"></u><span id="dot"></span><span id="deg"></span></div><button id="zero" data-i="zero">放平校准</button><button id="pause">开始</button><span id="wake" role="status"></span></div>
+  <div id="bar"><button id="back" data-i="back">设置</button><button id="undo" data-i="undo">撤销换边</button><div id="gauge"><i></i><u id="t0"></u><u id="t1"></u><span id="dot"></span><span id="deg"></span></div><button id="zero" data-i="zero">放平校准</button><button id="again" hidden></button><button id="pause">开始</button><span id="wake" role="status"></span></div>
 </div>
 <script>{
 const $=i=>document.getElementById(i), KEY='tiltclock1';
@@ -85,14 +87,14 @@ const now=()=>Date.now();
 
 /* ---- language ---- */
 const T={
-zh:{title:'倾斜感应棋钟',app:'棋钟',h1:'倾斜感应棋钟',intro:'手机横放，拍哪边，哪边就低下去，对手开始计时。',motion:'动作感应',sense:'开启动作感应',test:'试感应',time:'用时',mins:'每方分钟',incs:'每步加秒',angle:'切换角度：',angleHelp:'歪过这个角度才换边。误触发就调大，不灵敏就调小。',swap:'左右反了，对调一下',play:'去下棋',back:'设置',undo:'撤销换边',zero:'放平校准',
+zh:{title:'倾斜感应棋钟',app:'棋钟',h1:'倾斜感应棋钟',intro:'手机横放，拍哪边，哪边就低下去，对手开始计时。',motion:'动作感应',sense:'开启动作感应',test:'试感应',time:'用时',mins:'每方分钟',incs:'每步加秒',angle:'切换角度：',angleHelp:'歪过这个角度才换边。误触发就调大，不灵敏就调小。桌面不平时，到“试感应”里把托架放平，点“放平校准”。',swap:'左右反了，对调一下',play:'去下棋',back:'设置',undo:'撤销换边',zero:'放平校准',
 hint:'点“去下棋”时会自动请求开启，请选允许。不开启也能点屏幕换边。',ask:'请在弹出的提示里点允许，页面会重新载入，再点一次开启。',denied:'动作权限被拒绝了。完全关掉 Safari 再打开本页，重新点开启。',wait:'正在等传感器…',ok:'动作感应已开启。先点“试感应”，左右歪一歪。',again:'请再点一次开启。如果还是不行，用 iPhone 的 Safari 打开本页。',none:'这里读不到动作传感器。请用 iPhone 的 Safari 打开本页。',
-L:'左',R:'右',turn:n=>`轮到这边 · 已换边 ${n} 次`,just:'刚拍过',tryTilt:'歪一下试试',flag:'超时',tiltBack:'先把钟拨回另一边',away:'离开过，已自动暂停',paused:'暂停中',ready:'拍一下，对手开始',moves:n=>`${n} 步`,
-btn:{run:'暂停',pause:'继续',over:'再来一局',ready:'开始',test:'计数清零'},awake:'亮屏已保持',sleepy:'可能会锁屏，点一下屏幕',off:'感应未开启',lowL:'左低 ',lowR:'右低 ',preset:(m,i)=>`${m} 分${i?' + '+i+' 秒':''}`},
-en:{title:'Tilt Chess Clock',app:'Chess Clock',h1:'Tilt Chess Clock',intro:'Lay the phone sideways. Press your side down to start your opponent’s clock.',motion:'Motion sensing',sense:'Turn on motion',test:'Test tilt',time:'Time control',mins:'Minutes each',incs:'Seconds added',angle:'Switch angle: ',angleHelp:'The clock switches once the tilt passes this angle. Raise it if it switches by accident, lower it if it misses.',swap:'Left and right are reversed, swap them',play:'Play',back:'Settings',undo:'Undo',zero:'Set level',
+L:'左',R:'右',turn:n=>`轮到这边 · 已换边 ${n} 次`,just:'刚拍过',tryTilt:'歪一下试试',flag:'超时',tiltBack:'先把钟拨回另一边',away:'离开过，已自动暂停',paused:'暂停中',ready:'拍一下，对手开始',pressHere:'这边翘着：黑方拍下开始',lowHere:'这边已按下：白方坐这边',moves:n=>`${n} 步`,
+btn:{run:'暂停',pause:'继续',over:'再来一局',ready:'开始',test:'计数清零'},awake:'亮屏已保持',sleepy:'可能会锁屏，点一下屏幕',off:'感应未开启',again:'重开',sure:'确认重开？',lowL:'左低 ',lowR:'右低 ',preset:(m,i)=>`${m} 分${i?' + '+i+' 秒':''}`},
+en:{title:'Tilt Chess Clock',app:'Chess Clock',h1:'Tilt Chess Clock',intro:'Lay the phone sideways. Press your side down to start your opponent’s clock.',motion:'Motion sensing',sense:'Turn on motion',test:'Test tilt',time:'Time control',mins:'Minutes each',incs:'Seconds added',angle:'Switch angle: ',angleHelp:'The clock switches once the tilt passes this angle. Raise it if it switches by accident, lower it if it misses. On an uneven table, open “Test tilt”, hold the cradle level and tap “Set level”.',swap:'Left and right are reversed, swap them',play:'Play',back:'Settings',undo:'Undo',zero:'Set level',
 hint:'Tapping “Play” asks for motion access. Choose Allow. Without it, tap the screen to switch sides.',ask:'Choose Allow. The page reloads, then tap “Turn on motion” again.',denied:'Motion access was denied. Close Safari completely, reopen this page and try again.',wait:'Waiting for the sensor…',ok:'Motion sensing is on. Tap “Test tilt” and tilt left and right.',again:'Tap “Turn on motion” again. If it still fails, open this page in Safari on the iPhone.',none:'No motion sensor here. Open this page in Safari on an iPhone.',
-L:'Left',R:'Right',turn:n=>`This side’s turn · ${n} switch${n===1?'':'es'}`,just:'Just pressed',tryTilt:'Tilt to try',flag:'Time’s up',tiltBack:'Tilt to the other side first',away:'Paused while you were away',paused:'Paused',ready:'Press to start your opponent',moves:n=>`${n} move${n===1?'':'s'}`,
-btn:{run:'Pause',pause:'Resume',over:'New game',ready:'Start',test:'Reset count'},awake:'Screen stays on',sleepy:'May lock: tap screen',off:'Motion off',lowL:'Left low ',lowR:'Right low ',preset:(m,i)=>`${m} min${i?' + '+i+' s':''}`}};
+L:'Left',R:'Right',turn:n=>`This side’s turn · ${n} switch${n===1?'':'es'}`,just:'Just pressed',tryTilt:'Tilt to try',flag:'Time’s up',tiltBack:'Tilt to the other side first',away:'Paused while you were away',paused:'Paused',ready:'Press to start your opponent',pressHere:'Raised: Black presses to start',lowHere:'Already down: White sits here',moves:n=>`${n} move${n===1?'':'s'}`,
+btn:{run:'Pause',pause:'Resume',over:'New game',ready:'Start',test:'Reset count'},awake:'Screen stays on',sleepy:'May lock: tap screen',off:'Motion off',again:'Restart',sure:'Restart?',lowL:'Left low ',lowR:'Right low ',preset:(m,i)=>`${m} min${i?' + '+i+' s':''}`}};
 const asked=new URLSearchParams(location.search).get('lang');
 if(T[asked]){C.lang=asked;save()}
 if(!T[C.lang])C.lang=(navigator.language||'').startsWith('zh')?'zh':'en';
@@ -105,7 +107,8 @@ function words(){L=T[C.lang];document.documentElement.lang=C.lang==='zh'?'zh-CN'
   for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.lang===C.lang)}
 
 /* ---- clock ---- */
-function reset(){G.ms=[C.min*6e4,C.min*6e4];G.moves=[0,0];G.mode='ready';G.count=0;hist=null;draw()}
+let sure=0;
+function reset(){sure=0;away=false;G.ms=[C.min*6e4,C.min*6e4];G.moves=[0,0];G.mode='ready';G.count=0;hist=null;draw()}
 function tick(){ if(G.mode!=='run')return; const t=now();
   if(t-last>3000){last=t;leave();return}        // the phone slept: that time is nobody's
   G.ms[G.on]-=t-last; last=t;
@@ -182,10 +185,15 @@ function draw(){
     if(b.textContent!==txt)b.textContent=txt; b.className=!test&&txt.length>5?'long':'';
     const on=G.on===i&&(G.mode==='run'||G.mode==='pause'||G.mode==='over'||test&&G.count>0);
     h.className='half'+(on?' on':'')+(!test&&G.ms[i]<20000?' low':'')+(G.mode==='over'&&G.on===i?' dead':'');
-    const n=test?(on?L.turn(G.count):G.count?L.just:L.tryTilt):G.mode==='over'&&G.on===i?L.flag:G.mode==='pause'&&on?(sensor&&side===i?L.tiltBack:away?L.away:L.paused):G.mode==='ready'?L.ready:L.moves(G.moves[i]);
+    const n=test?(on?L.turn(G.count):G.count?L.just:L.tryTilt):G.mode==='over'&&G.on===i?L.flag:G.mode==='pause'&&on?(sensor&&side===i?L.tiltBack:away?L.away:L.paused):G.mode==='ready'?(sensor&&(side===0||side===1)?(side===i?L.lowHere:L.pressHere):L.ready):L.moves(G.moves[i]);
     const e=h.lastElementChild;if(e.textContent!==n)e.textContent=n}
   $('pause').textContent=L.btn[G.mode];
-  const up=lock&&!lock.released,w=up?L.awake:L.sleepy;if($('wake').textContent!==w)$('wake').textContent=w;$('wake').className=up?'':'bad';
+  const up=lock&&!lock.released,w=!sensor?L.off:L.sleepy;if($('wake').textContent!==w)$('wake').textContent=w;$('wake').className='bad';
+  if(G.mode==='ready'||G.mode==='over'||test||Date.now()>sure)sure=0;
+  const g=$('again'),t=sure?L.sure:L.again;g.hidden=test||G.mode==='ready'||G.mode==='over';if(g.textContent!==t)g.textContent=t;g.className=sure?'sure':'';
+  $('gauge').hidden=$('zero').hidden=!test;
+  $('wake').hidden=!!up&&sensor;
+  $('pause').hidden=G.mode==='ready'&&sensor;   // only a press on the cradle starts the game
   $('undo').hidden=test;$('undo').disabled=!hist;$('undo').style.opacity=hist?1:.45;
 }
 function gauge(){const v=smooth===null?0:smooth-C.zero,p=x=>50+Math.max(-1,Math.min(1,-x/12))*50+'%';
@@ -210,10 +218,12 @@ const auto=()=>{awake();if(!sensor&&!perms)sense()};
 $('test').onclick=()=>{reset();G.mode='test';show('stage');auto()};
 $('play').onclick=()=>{audio();if(G.mode==='test'||G.mode==='over')reset();show('stage');auto()};
 $('stage').addEventListener('click',awake);
-$('back').onclick=()=>{if(G.mode==='run')toggle();asleep();show('setup')};
+$('back').onclick=()=>{if(G.mode==='run')toggle();sure=0;asleep();show('setup')};
 $('undo').onclick=undo;
+// first tap stops the clock and asks, a second tap within 3 s starts over
+$('again').onclick=()=>{if(Date.now()<sure){reset();return}if(G.mode==='run')toggle();sure=Date.now()+3000;draw()};
 $('zero').onclick=()=>{if(smooth!==null){C.zero=Math.round(smooth*10)/10;side=null;save();gauge()}};
-$('pause').onclick=()=>{audio();if(G.mode==='test'){G.count=0;draw()}else toggle()};
+$('pause').onclick=()=>{sure=0;audio();if(G.mode==='test'){G.count=0;draw()}else toggle()};
 for(const i of[0,1])$('h'+i).onclick=()=>{if(!sensor&&G.mode!=='pause'&&G.mode!=='over')press(i)};
 addEventListener('keydown',e=>{if(G.view!=='stage')return;const k=e.key;if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();if(G.mode!=='pause'&&G.mode!=='over')press(k==='ArrowLeft'?0:1)}});
 addEventListener('resize',()=>{const r=rotated;size();if(r!==rotated){side=null;smooth=null}});
